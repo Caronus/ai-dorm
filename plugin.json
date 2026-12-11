@@ -1,0 +1,12 @@
+{
+  "name": "ai-dorm",
+  "displayName": "AI Dorm",
+  "version": "0.1.0",
+  "description": "Four-character desktop pet companion and cozy dorm console for Antigravity (Claude, Gemini, ChatGPT, DeepSeek) with live hook reactions, session token HUD, and roommate visit mini-theaters.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "帮我切换 AI Dorm 值班角色并召唤一位室友来串门",
+    "查看当前会话的 Token 消耗并调整悬浮桌宠的缩放和穿透设置",
+    "在 AI Dorm 侧栏里预览四位角色的 12 套动作和专属彩蛋"
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "command": "node",
+  "args": [
+    "--max-old-space-size=160",
+    "main.mjs"
+  ],
+  "restart_policy": "always",
+  "display_name": "AI Dorm",
+  "description": "Four-character desktop pet host and cozy dorm control console for Antigravity.",
+  "has_web_ui": true,
+  "ui_config": {
+    "display_name": "AI Dorm",
+    "views": [
+      {
+        "path": "/",
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE",
+        "title": "AI Dorm"
+      }
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+# Runtime & local state
+.runtime/
+*.tmp
+*.log
+
+# Compiled overlay artifacts & NuGet packages (auto-restored by Install-AiDorm.ps1)
+overlay/bin/
+overlay/packages/
+overlay/.nuget/
+
+# Python / Node caches
+__pycache__/
+*.pyc
+node_modules/
+
+# OS / Editor
+.DS_Store
+Thumbs.db

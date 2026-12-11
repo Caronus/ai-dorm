@@ -1,0 +1,25 @@
+{
+  "id": "claude",
+  "name": "克小姐",
+  "enName": "Claude",
+  "title": "温婉护书学者",
+  "accent": "#E8923A",
+  "artStage": "master-refined",
+  "signatureLabel": "大肥鱼伪装克小姐",
+  "avatar": "avatar.webp",
+  "portrait": "portrait.webp",
+  "poses": {
+    "idle": "idle.webp",
+    "idle_blink": "idle_blink.webp",
+    "thinking": "thinking.webp",
+    "reading": "reading.webp",
+    "writing": "writing.webp",
+    "running": "running.webp",
+    "happy": "happy.webp",
+    "oops": "oops.webp",
+    "pat": "pat.webp",
+    "sleeping": "sleeping.webp",
+    "asking": "asking.webp",
+    "signature": "signature.webp"
+  }
+}

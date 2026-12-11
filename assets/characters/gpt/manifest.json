@@ -1,0 +1,25 @@
+{
+  "id": "gpt",
+  "name": "防御龙",
+  "enName": "ChatGPT",
+  "title": "傲娇白玉龙少女",
+  "accent": "#8FA2C8",
+  "artStage": "master-refined",
+  "signatureLabel": "大肥鱼伪装防御龙",
+  "avatar": "avatar.webp",
+  "portrait": "portrait.webp",
+  "poses": {
+    "idle": "idle.webp",
+    "idle_blink": "idle_blink.webp",
+    "thinking": "thinking.webp",
+    "reading": "reading.webp",
+    "writing": "writing.webp",
+    "running": "running.webp",
+    "happy": "happy.webp",
+    "oops": "oops.webp",
+    "pat": "pat.webp",
+    "sleeping": "sleeping.webp",
+    "asking": "asking.webp",
+    "signature": "signature.webp"
+  }
+}

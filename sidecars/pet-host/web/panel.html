@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Dorm</title>
+  <script src="/preload.js"></script>
+  <link rel="stylesheet" href="/panel.css">
+</head>
+<body>
+  <main class="dorm-app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot" id="brand-dot"></span>
+        <div>
+          <div class="brand-title">AI Dorm</div>
+          <div class="brand-sub" id="active-summary">正在连接桌宠宿舍…</div>
+        </div>
+      </div>
+      <button id="btn-toggle-overlay" type="button" class="pill-btn primary">悬浮窗：开</button>
+    </header>
+
+    <!-- Live Visit Mini-Theater Banner -->
+    <section id="visit-banner" class="card visit-banner" hidden>
+      <div class="visit-row">
+        <img id="panel-visit-avatar" class="visit-av" alt="">
+        <div class="visit-info">
+          <div class="visit-kicker" id="panel-visit-title">室友串门中</div>
+          <div class="visit-line" id="panel-visit-text"></div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button id="panel-visit-shift" type="button" class="btn sm accent">换她值班</button>
+        <button id="panel-visit-close" type="button" class="btn sm ghost">结束</button>
+      </div>
+    </section>
+
+    <!-- Live Session & Token Status -->
+    <section class="card">
+      <div class="section-head">
+        <h2>实时会话与 Token</h2>
+        <span class="badge" id="pose-badge">待机中</span>
+      </div>
+      <div class="session-meta" id="session-meta">等待 Antigravity 会话事件…</div>
+      <div class="token-grid">
+        <div class="metric">
+          <div class="metric-label">本会话总计</div>
+          <div class="metric-val accent" id="tok-total">—</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">输入 Input</div>
+          <div class="metric-val" id="tok-input">0</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">输出 Output</div>
+          <div class="metric-val" id="tok-output">0</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">缓存 Cache</div>
+          <div class="metric-val" id="tok-cache">0</div>
+        </div>
+      </div>
+      <div id="session-list-wrap" class="session-list-wrap" hidden>
+        <div class="session-list-head">
+          <span>并发会话</span>
+          <span class="hint">点击切换跟随目标</span>
+        </div>
+        <div id="session-list" class="session-list"></div>
+      </div>
+    </section>
+
+    <!-- 4-Character Dorm Roster -->
+    <section class="card">
+      <div class="section-head">
+        <h2>宿舍画廊与值班切换</h2>
+        <span class="hint">默认手动换班，不随模型乱切</span>
+      </div>
+      <div id="roster-grid" class="roster-grid"></div>
+      <div class="btn-row spread">
+        <button id="btn-random-visit" type="button" class="btn full">随机召唤一位室友串门</button>
+        <button id="btn-pat-now" type="button" class="btn">摸摸头</button>
+        <button id="btn-signature-now" type="button" class="btn">专属彩蛋</button>
+      </div>
+    </section>
+
+    <!-- Rotation & Social Rules -->
+    <section class="card">
+      <div class="section-head">
+        <h2>轮换策略与互动</h2>
+      </div>
+      <div class="segmented" id="rotation-modes">
+        <button type="button" data-mode="manual">手动</button>
+        <button type="button" data-mode="interval">定时</button>
+        <button type="button" data-mode="turns">轮次</button>
+        <button type="button" data-mode="time_of_day">时段</button>
+      </div>
+      <div id="rotation-detail" class="rotation-detail"></div>
+      <label class="toggle-row">
+        <span>闲置 / 饭点 / 完成后自动串门与彩蛋</span>
+        <input id="chk-auto-visit" type="checkbox">
+      </label>
+    </section>
+
+    <!-- Overlay Appearance & Behavior -->
+    <section class="card">
+      <div class="section-head">
+        <h2>悬浮桌宠外观与交互</h2>
+        <span class="hint" id="overlay-status">检测中</span>
+      </div>
+
+      <div class="slider-row">
+        <div class="slider-label">
+          <span>缩放比例</span>
+          <strong id="val-scale">100%</strong>
+        </div>
+        <input id="rng-scale" type="range" min="60" max="160" step="5" value="100">
+      </div>
+
+      <div class="slider-row">
+        <div class="slider-label">
+          <span>角色透明度</span>
+          <strong id="val-opacity">100%</strong>
+        </div>
+        <input id="rng-opacity" type="range" min="35" max="100" step="5" value="100">
+      </div>
+
+      <label class="toggle-row">
+        <span>鼠标穿透（脚边胶囊保留可点与右键）</span>
+        <input id="chk-click-through" type="checkbox">
+      </label>
+      <label class="toggle-row">
+        <span>悬浮窗始终置顶</span>
+        <input id="chk-topmost" type="checkbox">
+      </label>
+      <label class="toggle-row">
+        <span>显示脚边会话状态 / Token 胶囊</span>
+        <input id="chk-hud" type="checkbox">
+      </label>
+      <label class="toggle-row">
+        <span>显示头顶聊天气泡</span>
+        <input id="chk-bubbles" type="checkbox">
+      </label>
+
+      <div class="select-row">
+        <span>闲置自动打瞌睡</span>
+        <select id="sel-sleep">
+          <option value="0">关闭</option>
+          <option value="60">1 分钟</option>
+          <option value="300">5 分钟</option>
+          <option value="600">10 分钟</option>
+          <option value="1800">30 分钟</option>
+        </select>
+      </div>
+
+      <div class="btn-row">
+        <button id="btn-reset-pos" type="button" class="btn sm">重置到右下角</button>
+        <button id="btn-restart-overlay" type="button" class="btn sm">重启悬浮窗</button>
+      </div>
+    </section>
+
+    <!-- 12-Pose Live Preview Stage -->
+    <section class="card">
+      <div class="section-head">
+        <h2>12 动作试演台</h2>
+        <span class="hint">点击实时驱动桌宠演绎</span>
+      </div>
+      <div id="pose-grid" class="pose-grid"></div>
+    </section>
+  </main>
+
+  <script defer src="/panel.js"></script>
+</body>
+</html>

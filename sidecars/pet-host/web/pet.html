@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Dorm Pet</title>
+  <!--AI_DORM_PRELOAD-->
+  <link rel="stylesheet" href="/web/pet.css">
+</head>
+<body>
+  <div id="stage" class="stage">
+    <!-- Compact Speech Bubble & Visit Dialogue -->
+    <div id="bubble" class="bubble" role="status" aria-live="polite">
+      <div id="bubble-head" class="bubble-head">
+        <img id="bubble-avatar" class="bubble-avatar" alt="">
+        <span id="bubble-speaker" class="bubble-speaker"></span>
+        <button id="btn-bubble-dismiss" type="button" class="mini-btn ghost" aria-label="关闭">×</button>
+      </div>
+      <div id="bubble-context" class="bubble-context" hidden>
+        <span id="bubble-badge" class="bubble-badge"></span>
+        <div id="bubble-detail" class="bubble-detail" hidden></div>
+        <div id="bubble-meta" class="bubble-meta" hidden></div>
+      </div>
+      <div id="bubble-text" class="bubble-text"></div>
+      <div id="visit-actions" class="visit-actions" hidden>
+        <button id="btn-visit-shift" type="button" class="mini-btn accent">换她值班</button>
+      </div>
+    </div>
+
+    <!-- Pet sprite & particle canvas -->
+    <div id="actor" class="actor">
+      <canvas id="sprite" class="sprite-canvas"></canvas>
+      <canvas id="particles" class="particles-canvas"></canvas>
+    </div>
+
+    <!-- Floating Session Picker Popover (opens above HUD when clicking status) -->
+    <div id="session-popover" class="session-popover" hidden>
+      <div class="session-popover-head">
+        <span>切换跟随会话</span>
+        <span id="session-popover-count" class="session-popover-count"></span>
+      </div>
+      <div id="session-popover-list" class="session-popover-list"></div>
+    </div>
+
+    <!-- Foot-edge compact status & Token capsule (always clickable recovery zone) -->
+    <div id="hud" class="hud" title="点击状态切换跟随会话，点击 Token 切换明细，右键呼出桌宠菜单">
+      <button id="hud-session-btn" type="button" class="hud-session-btn">
+        <span id="hud-dot" class="hud-dot"></span>
+        <span id="hud-status" class="hud-status">待机中</span>
+        <span id="hud-sess-badge" class="hud-sess-badge" hidden>▾</span>
+      </button>
+      <span class="hud-sep" aria-hidden="true"></span>
+      <button id="hud-tokens" type="button" class="hud-tokens">— tokens</button>
+      <span id="hud-ghost" class="hud-ghost" hidden title="当前已开启角色穿透（点此处仍可操作或右键恢复）">穿透</span>
+    </div>
+  </div>
+
+  <!-- Standalone browser fallback context menu (native WPF menu is used inside AiDormOverlay.exe) -->
+  <div id="fallback-menu" class="fallback-menu" hidden></div>
+
+  <!--AI_DORM_BOOTSTRAP-->
+  <script type="module" src="/web/pet.js"></script>
+</body>
+</html>

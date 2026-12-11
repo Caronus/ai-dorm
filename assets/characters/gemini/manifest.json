@@ -1,0 +1,25 @@
+{
+  "id": "gemini",
+  "name": "极其猫",
+  "enName": "Gemini",
+  "title": "星光反重力猫猫",
+  "accent": "#8B6CE8",
+  "artStage": "master-refined",
+  "signatureLabel": "大肥鱼伪装极其猫",
+  "avatar": "avatar.webp",
+  "portrait": "portrait.webp",
+  "poses": {
+    "idle": "idle.webp",
+    "idle_blink": "idle_blink.webp",
+    "thinking": "thinking.webp",
+    "reading": "reading.webp",
+    "writing": "writing.webp",
+    "running": "running.webp",
+    "happy": "happy.webp",
+    "oops": "oops.webp",
+    "pat": "pat.webp",
+    "sleeping": "sleeping.webp",
+    "asking": "asking.webp",
+    "signature": "signature.webp"
+  }
+}
