@@ -4,7 +4,7 @@
  * Windows transparent overlay only intercepts clicks on opaque art + HUD controls.
  */
 
-export function alphaBounds(data, width, height, threshold = 24) {
+export function alphaBounds(data, width, height, threshold = 110) {
   let left = width;
   let top = height;
   let right = -1;
@@ -28,7 +28,7 @@ export function alphaBounds(data, width, height, threshold = 24) {
  * Run-length merges opaque horizontal runs and coalesces identical adjacent rows vertically.
  * Keeps rectangle count small while preserving tight alpha silhouette hit-testing.
  */
-export function alphaRects(data, width, height, step = 2, threshold = 24) {
+export function alphaRects(data, width, height, step = 1, threshold = 110) {
   const result = [];
   const active = new Map();
 
@@ -109,13 +109,18 @@ export function computeOverlayHitShapes({
   bodyBounds = null,
   bubbleRect = null,
   hudRect = null,
-  maxRects = 420,
+  maxRects = 520,
+  threshold = 110,
 }) {
-  let step = 3;
-  let scan = alphaRects(data, width, height, step);
+  let step = 1;
+  let scan = alphaRects(data, width, height, step, threshold);
   if (scan.length > maxRects) {
-    step = 6;
-    scan = alphaRects(data, width, height, step);
+    step = 2;
+    scan = alphaRects(data, width, height, step, threshold);
+  }
+  if (scan.length > maxRects * 1.5) {
+    step = 3;
+    scan = alphaRects(data, width, height, step, threshold);
   }
   const ox = Math.floor(actorOffset.x || 0);
   const oy = Math.floor(actorOffset.y || 0);

@@ -268,10 +268,6 @@ export class TranscriptUsageTracker {
       }
       entry.lastStepIndex = Math.max(entry.lastStepIndex, stepIdx);
 
-      if (rec.type === 'USER_INPUT' && !entry.title) {
-        const title = extractUserTitle(rec);
-        if (title) entry.title = title;
-      }
       const childIds = extractChildConversationIds(rec);
       for (const cid of childIds) {
         if (cid !== entry.conversationId) {

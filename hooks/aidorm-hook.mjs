@@ -187,6 +187,40 @@ async function readStdin(maxBytes = 256 * 1024, timeoutMs = 250) {
   });
 }
 
+async function fetchOfficialConversationMeta(conversationId, { timeoutMs = 240 } = {}) {
+  const lsAddr = process.env.ANTIGRAVITY_LS_ADDRESS || '';
+  const csrf = process.env.ANTIGRAVITY_CSRF_TOKEN || '';
+  if (!conversationId || !lsAddr || !csrf) return null;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`http://${lsAddr}/product.v1.ConversationService/GetConversation`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Connect-Protocol-Version': '1',
+        'x-antigravity-csrf-token': csrf,
+      },
+      body: JSON.stringify({ conversationId }),
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const clean = (v) => String(v || '').replace(/\s+/g, ' ').trim();
+    // Priority 1: user-renamed title; Priority 2: Antigravity auto-generated summary
+    const title = clean(data?.annotations?.title) || clean(data?.state?.summary) || '';
+    const parentConversationId = typeof data?.metadata?.parentConversationId === 'string'
+      ? data.metadata.parentConversationId
+      : '';
+    return { title, parentConversationId };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function main() {
   try {
     const rawText = await readStdin();
@@ -194,6 +228,13 @@ async function main() {
       const parsed = JSON.parse(rawText);
       const event = extractHookEvent(parsed);
       if (event) {
+        if (event.conversationId) {
+          const meta = await fetchOfficialConversationMeta(event.conversationId);
+          if (meta) {
+            if (meta.title) event.conversationTitle = meta.title;
+            if (meta.parentConversationId) event.parentConversationId = meta.parentConversationId;
+          }
+        }
         await dispatchHookEvent(event);
       }
     }

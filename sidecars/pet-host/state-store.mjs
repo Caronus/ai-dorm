@@ -334,7 +334,10 @@ export class StateStore {
 
   _sessionDisplayTitle(rec) {
     if (!rec) return '当前会话';
-    if (rec.title) return rec.title;
+    if (rec.title) {
+      const clean = String(rec.title).replace(/\s+/g, ' ').trim();
+      return clean.length > 22 ? `${clean.slice(0, 21)}…` : clean;
+    }
     const hhmm = formatClockHHMM(rec.startedAt);
     if (rec.project) return hhmm ? `${rec.project} (${hhmm})` : rec.project;
     if (rec.id && rec.id !== '__default__') return `会话 ${rec.id.slice(0, 6)}`;
@@ -966,6 +969,9 @@ export class StateStore {
     }
     if (event.transcriptPath) rec.transcriptPath = event.transcriptPath;
     if (event.modelName) rec.modelName = event.modelName;
+    if (typeof event.conversationTitle === 'string' && event.conversationTitle.trim()) {
+      rec.title = event.conversationTitle.trim();
+    }
     if (event.cwd) {
       const cleaned = event.cwd.replace(/[\\/]+$/, '');
       rec.project = basename(cleaned) || cleaned;

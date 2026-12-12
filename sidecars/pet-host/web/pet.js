@@ -453,8 +453,8 @@ function reportShape(force = false) {
 
   positionFloatingElements();
   const actorRect = actor.getBoundingClientRect();
-  const bubbleRect = rectOf(bubbleEl, 6, true);
-  const hudRect = hudEl.classList.contains('hidden') ? null : rectOf(hudEl, 6, false);
+  const bubbleRect = rectOf(bubbleEl, 0, true);
+  const hudRect = hudEl.classList.contains('hidden') ? null : rectOf(hudEl, 0, false);
 
   const shapes = computeOverlayHitShapes({
     data: currentMask.data,
@@ -467,7 +467,7 @@ function reportShape(force = false) {
   });
 
   if (sessionPopoverEl && !sessionPopoverEl.hidden) {
-    const popRect = rectOf(sessionPopoverEl, 6, false);
+    const popRect = rectOf(sessionPopoverEl, 0, false);
     if (popRect) {
       shapes.rects.push(popRect);
       shapes.recovery.push(popRect);
@@ -476,6 +476,8 @@ function reportShape(force = false) {
 
   postNative({
     type: 'shape',
+    viewportW: window.innerWidth,
+    viewportH: window.innerHeight,
     rects: shapes.rects,
     recovery: shapes.recovery,
     bodyBounds: shapes.bodyBounds,
@@ -928,12 +930,13 @@ document.addEventListener(
 
 // Interactions: click (<5px) = pat (double-click = signature easter egg), drag (>5px) = spring drag
 function hitSprite(event) {
-  if (!currentMask) return true;
+  if (!currentMask) return false;
   const r = actor.getBoundingClientRect();
-  const x = Math.floor(event.clientX - r.left);
-  const y = Math.floor(event.clientY - r.top);
+  if (r.width <= 0 || r.height <= 0) return false;
+  const x = Math.floor(((event.clientX - r.left) / r.width) * currentMask.width);
+  const y = Math.floor(((event.clientY - r.top) / r.height) * currentMask.height);
   if (x < 0 || y < 0 || x >= currentMask.width || y >= currentMask.height) return false;
-  return currentMask.data[(y * currentMask.width + x) * 4 + 3] > 20;
+  return currentMask.data[(y * currentMask.width + x) * 4 + 3] >= 110;
 }
 
 actor.addEventListener('pointerdown', (e) => {
@@ -945,12 +948,19 @@ actor.addEventListener('pointerdown', (e) => {
 });
 
 actor.addEventListener('pointermove', (e) => {
+  if (!isDragging) {
+    actor.classList.toggle('over-body', !state?.settings?.clickThrough && hitSprite(e));
+  }
   if (!pointerDown || e.pointerId !== pointerDown.id || pointerDown.dragging) return;
   if (Math.hypot(e.screenX - pointerDown.x, e.screenY - pointerDown.y) <= 5) return;
   pointerDown.dragging = true;
   isDragging = true;
   actor.classList.add('dragging');
   postNative({ type: 'drag_start', x: pointerDown.x, y: pointerDown.y });
+});
+
+actor.addEventListener('pointerleave', () => {
+  actor.classList.remove('over-body');
 });
 
 function releasePointer(cancelled) {
@@ -1089,6 +1099,10 @@ bubbleEl.addEventListener('transitionend', () => reportShape(true));
 
 // Right-click menu (native WPF menu in overlay, HTML fallback in browser)
 document.addEventListener('contextmenu', (e) => {
+  const onUi = hudEl.contains(e.target) || bubbleEl.contains(e.target) || sessionPopoverEl.contains(e.target);
+  if (!onUi && !hitSprite(e)) {
+    return;
+  }
   e.preventDefault();
   releasePointer(true);
   if (webviewBridge) {
@@ -1153,7 +1167,10 @@ if (webviewBridge) {
   });
 }
 
-window.addEventListener('resize', () => reportShape(true));
+window.addEventListener('resize', () => {
+  computeMaskFromCurrentSprite();
+  reportShape(true);
+});
 
 async function connect() {
   if (window.__AI_DORM_INITIAL_STATE__) {

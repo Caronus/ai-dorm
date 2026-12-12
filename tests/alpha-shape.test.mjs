@@ -77,4 +77,16 @@ describe('alpha-shape hit rect scanner & recovery HUD', () => {
     assert.ok(out.bodyBounds.y <= 90);
     assert.ok(out.bodyBounds.y + out.bodyBounds.height >= 146);
   });
+
+  it('ignores faint semi-transparent fringe pixels below opaque alpha threshold', () => {
+    const data = makeCanvasData(20, 20, (x, y) => {
+      if (x >= 8 && x <= 12 && y >= 8 && y <= 12) return 255;
+      if (x >= 5 && x <= 15 && y >= 5 && y <= 15) return 60; // faint edge halo
+      return 0;
+    });
+    const rects = alphaRects(data, 20, 20, 1);
+    // Solid core (10, 10) is hit; faint halo (6, 6) must NOT be hit
+    assert.equal(rects.some((r) => rectContains(r, 10, 10)), true);
+    assert.equal(rects.some((r) => rectContains(r, 6, 6)), false);
+  });
 });

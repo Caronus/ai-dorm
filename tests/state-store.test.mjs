@@ -311,4 +311,19 @@ describe('StateStore & tool mapping', () => {
     assert.equal(store.bubble?.sticky, true);
     assert.equal(store.bubble?.speakerId, 'gpt');
   });
+
+  it('uses official conversationTitle first and falls back to project name (never raw first prompt)', () => {
+    let clock = new Date(2026, 11, 12, 13, 8, 0).getTime();
+    const store = new StateStore({ now: () => clock });
+    store.ingestHookEvent({ hookEventName: 'SessionStart', conversationId: 'sess-proj', cwd: 'C:\\Work\\ai-dorm' });
+    assert.equal(store.session.title, 'ai-dorm (13:08)');
+
+    store.ingestHookEvent({
+      hookEventName: 'PreInvocation',
+      conversationId: 'sess-proj',
+      invocationNum: 0,
+      conversationTitle: '自定义会话名',
+    });
+    assert.equal(store.session.title, '自定义会话名');
+  });
 });

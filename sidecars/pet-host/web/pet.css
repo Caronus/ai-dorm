@@ -223,9 +223,13 @@ html, body {
   transform: translateX(-50%);
   width: min(260px, 84%);
   height: min(260px, calc(100% - 138px));
-  cursor: grab;
+  cursor: default;
   transition: opacity 0.2s ease;
   z-index: 10;
+}
+
+.actor.over-body {
+  cursor: grab;
 }
 
 .actor.dragging {

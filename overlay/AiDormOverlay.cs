@@ -212,6 +212,8 @@ namespace AiDormOverlay
 
         private IntPtr _hwnd = IntPtr.Zero;
         private double _scale = 1.0;
+        private double _viewportW = BaseWidth;
+        private double _viewportH = BaseHeight;
         private bool _clickThrough = false;
         private bool _alwaysOnTop = true;
         private bool _ignoringMouse = false;
@@ -278,7 +280,7 @@ namespace AiDormOverlay
             Content = _webView;
 
             _hitTimer = new DispatcherTimer(DispatcherPriority.Input);
-            _hitTimer.Interval = TimeSpan.FromMilliseconds(22);
+            _hitTimer.Interval = TimeSpan.FromMilliseconds(12);
             _hitTimer.Tick += OnHitTestTick;
 
             _motionTimer = new DispatcherTimer(DispatcherPriority.Render);
@@ -323,6 +325,7 @@ namespace AiDormOverlay
             catch { }
 
             PositionInitialWindow();
+            SetIgnoreMouse(true);
         }
 
         private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -467,6 +470,15 @@ namespace AiDormOverlay
             if (ignore) exStyle |= Native.WS_EX_TRANSPARENT;
             else exStyle &= ~Native.WS_EX_TRANSPARENT;
             Native.SetWindowLong(_hwnd, Native.GWL_EXSTYLE, exStyle);
+            Native.SetWindowPos(
+                _hwnd,
+                IntPtr.Zero,
+                0,
+                0,
+                0,
+                0,
+                Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE | Native.SWP_FRAMECHANGED
+            );
         }
 
         private void OnHitTestTick(object sender, EventArgs e)
@@ -483,9 +495,12 @@ namespace AiDormOverlay
                 return;
             }
 
-            double dpi = GetDpiScale();
-            double localX = (pt.X - wr.Left) / dpi;
-            double localY = (pt.Y - wr.Top) / dpi;
+            double winW = Math.Max(1.0, wr.Right - wr.Left);
+            double winH = Math.Max(1.0, wr.Bottom - wr.Top);
+            double vw = _viewportW > 1.0 ? _viewportW : (winW / GetDpiScale());
+            double vh = _viewportH > 1.0 ? _viewportH : (winH / GetDpiScale());
+            double localX = (pt.X - wr.Left) * (vw / winW);
+            double localY = (pt.Y - wr.Top) * (vh / winH);
 
             bool inRecovery = false;
             for (int i = 0; i < _recoveryRects.Count; i++)
@@ -494,19 +509,11 @@ namespace AiDormOverlay
             }
 
             bool inShape = false;
-            if (!inRecovery && !_clickThrough)
+            if (!inRecovery && !_clickThrough && _shapeRects.Count > 0)
             {
-                if (_shapeRects.Count == 0)
+                for (int i = 0; i < _shapeRects.Count; i++)
                 {
-                    // Before first shape message arrives, allow hits inside central box
-                    inShape = _bodyBounds.Contains(localX, localY);
-                }
-                else
-                {
-                    for (int i = 0; i < _shapeRects.Count; i++)
-                    {
-                        if (_shapeRects[i].Contains(localX, localY)) { inShape = true; break; }
-                    }
+                    if (_shapeRects[i].Contains(localX, localY)) { inShape = true; break; }
                 }
             }
 
@@ -524,6 +531,16 @@ namespace AiDormOverlay
 
                 if (type == "shape")
                 {
+                    if (msg.ContainsKey("viewportW"))
+                    {
+                        double vw = Convert.ToDouble(msg["viewportW"]);
+                        if (vw > 10) _viewportW = vw;
+                    }
+                    if (msg.ContainsKey("viewportH"))
+                    {
+                        double vh = Convert.ToDouble(msg["viewportH"]);
+                        if (vh > 10) _viewportH = vh;
+                    }
                     _shapeRects = ParseRectList(msg, "rects");
                     _recoveryRects = ParseRectList(msg, "recovery");
                     RectF b;

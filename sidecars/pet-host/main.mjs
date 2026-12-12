@@ -151,6 +151,50 @@ function buildCatalogPayload({ inlineImages = false } = {}) {
   };
 }
 
+let lastOfficialTitleSyncAt = 0;
+
+async function syncOfficialTitlesFromLs() {
+  const lsAddr = process.env.ANTIGRAVITY_LS_ADDRESS || '';
+  const csrf = process.env.ANTIGRAVITY_CSRF_TOKEN || '';
+  if (!lsAddr || !csrf) return;
+  const tracked = store.getVisibleSessions();
+  if (tracked.length === 0) return;
+  let anyChanged = false;
+  for (const sess of tracked) {
+    if (!sess.id) continue;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 350);
+    try {
+      const res = await fetch(`http://${lsAddr}/product.v1.ConversationService/GetConversation`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Connect-Protocol-Version': '1',
+          'x-antigravity-csrf-token': csrf,
+        },
+        body: JSON.stringify({ conversationId: sess.id }),
+        signal: controller.signal,
+      });
+      if (!res.ok) continue;
+      const data = await res.json();
+      const clean = (v) => String(v || '').replace(/\s+/g, ' ').trim();
+      const title = clean(data?.annotations?.title) || clean(data?.state?.summary) || '';
+      const parentId = typeof data?.metadata?.parentConversationId === 'string' ? data.metadata.parentConversationId : '';
+      if (parentId) {
+        if (store.registerSubagents(parentId, [sess.id])) anyChanged = true;
+      }
+      if (title && store.syncSessionMeta(sess.id, { title })) {
+        anyChanged = true;
+      }
+    } catch {
+      // fail-open
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  if (anyChanged) broadcastState();
+}
+
 function handleHookPayload(event) {
   if (!event || typeof event !== 'object') return { ok: false, error: 'Invalid hook event' };
   const result = store.ingestHookEvent(event);
@@ -718,6 +762,11 @@ async function start() {
     const vChanged = social.tick();
     if (metaChanged || promptChanged || activityChanged || sChanged || vChanged) {
       broadcastState();
+    }
+    const nowTs = Date.now();
+    if (nowTs - lastOfficialTitleSyncAt >= 15000) {
+      lastOfficialTitleSyncAt = nowTs;
+      void syncOfficialTitlesFromLs();
     }
   }, 750);
   tickTimer.unref?.();
