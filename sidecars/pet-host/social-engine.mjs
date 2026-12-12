@@ -57,7 +57,7 @@ export class SocialEngine {
     this.lastRotationAt = this.now();
     this.turnsSinceRotation = 0;
 
-    if (announce && this.store.settings.showBubbles) {
+    if (announce && this.store.settings.showBubbles && !(this.store.bubble && this.store.bubble.sticky)) {
       const msg =
         reason === 'manual' || reason === 'visit-handoff'
           ? nextCh.greeting

@@ -570,9 +570,23 @@ export class StateStore {
       this.lastActivityAt = this.now();
       this.patHistory = [];
       this.easterEgg = null;
+      this.override = null;
       if (this.phase === 'sleeping') {
         this.phase = 'idle';
         this.statusLabel = '待机中';
+      }
+      this._syncFocusedView();
+      const focusedRec = this.focusedSessionId ? this.sessions.get(this.focusedSessionId) : null;
+      if (focusedRec && focusedRec.phase === 'asking' && focusedRec.pendingPrompt && this.settings.showBubbles) {
+        const line = this._pickFreshLine(this.settings.activeCharacter, 'asking');
+        this.setBubble(line, {
+          speakerId: this.settings.activeCharacter,
+          kind: focusedRec.pendingPrompt.kind === 'review' ? 'review' : 'question',
+          title: focusedRec.pendingPrompt.title,
+          detail: focusedRec.pendingPrompt.detail,
+          meta: focusedRec.pendingPrompt.meta,
+          sticky: true,
+        });
       }
     }
     return this.settings;

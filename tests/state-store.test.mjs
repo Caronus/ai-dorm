@@ -282,4 +282,33 @@ describe('StateStore & tool mapping', () => {
     assert.equal(store.focusedSessionId, 'sess-a');
     assert.equal(store.getActivePose(), 'reading');
   });
+
+  it('immediately clears stale override and keeps following the active session after character shift switch', () => {
+    let clock = 400000;
+    const store = new StateStore({ now: () => clock });
+    store.updateSettings({ activeCharacter: 'claude' });
+
+    // Session is actively writing, then user pats Claude (3.6s override) or triggers easter egg
+    store.ingestHookEvent({ hookEventName: 'PostToolUse', conversationId: 'sess-live', toolCall: { name: 'edit_file', summary: { target: 'main.mjs' } } });
+    store.startEasterEgg({ reason: 'manual' });
+    assert.equal(store.getActivePose(), 'signature');
+
+    // Switch shift to Gemini mid-override -> override must clear immediately and follow 'writing'
+    store.updateSettings({ activeCharacter: 'gemini' });
+    assert.equal(store.override, null);
+    assert.equal(store.easterEgg, null);
+    assert.equal(store.getActivePose(), 'writing');
+
+    // Next tool event immediately updates Gemini without being blocked
+    clock += 500;
+    store.ingestHookEvent({ hookEventName: 'PostToolUse', conversationId: 'sess-live', toolCall: { name: 'run_command', summary: { target: 'npm test' } } });
+    assert.equal(store.getActivePose(), 'running');
+
+    // Switching character during sticky 'asking' preserves the sticky prompt under the new speaker
+    store.syncTranscriptPrompt({ stepIndex: 8, kind: 'question', title: '确认方案', detail: '是否继续？', meta: '' }, 'sess-live');
+    store.updateSettings({ activeCharacter: 'gpt' });
+    assert.equal(store.getActivePose(), 'asking');
+    assert.equal(store.bubble?.sticky, true);
+    assert.equal(store.bubble?.speakerId, 'gpt');
+  });
 });
