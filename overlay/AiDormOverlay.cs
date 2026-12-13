@@ -110,6 +110,7 @@ namespace AiDormOverlay
 
         public const int WM_NCCALCSIZE = 0x0083;
         public const int WM_ERASEBKGND = 0x0014;
+        public const int WM_STYLECHANGING = 0x007C;
         public const int WM_PARENTNOTIFY = 0x0210;
         public const int WM_LBUTTONDOWN = 0x0201;
         public const int WM_RBUTTONDOWN = 0x0204;
@@ -340,6 +341,13 @@ namespace AiDormOverlay
                 handled = true;
                 return new IntPtr(1);
             }
+            if (msg == Native.WM_STYLECHANGING && (int)wParam.ToInt64() == Native.GWL_EXSTYLE)
+            {
+                // Prevent WPF's Window (AllowsTransparency=false) from stripping WS_EX_LAYERED,
+                // which is required by Windows for WS_EX_TRANSPARENT to enable true mouse click-through.
+                handled = true;
+                return IntPtr.Zero;
+            }
             if (msg == Native.WM_PARENTNOTIFY && _menuOpen && _activeMenu != null)
             {
                 int childMsg = (int)(wParam.ToInt64() & 0xFFFF);
@@ -464,12 +472,29 @@ namespace AiDormOverlay
 
         private void SetIgnoreMouse(bool ignore)
         {
-            if (_hwnd == IntPtr.Zero || _ignoringMouse == ignore) return;
-            _ignoringMouse = ignore;
+            if (_hwnd == IntPtr.Zero) return;
             int exStyle = Native.GetWindowLong(_hwnd, Native.GWL_EXSTYLE);
-            if (ignore) exStyle |= Native.WS_EX_TRANSPARENT;
-            else exStyle &= ~Native.WS_EX_TRANSPARENT;
-            Native.SetWindowLong(_hwnd, Native.GWL_EXSTYLE, exStyle);
+            bool hasTransp = (exStyle & Native.WS_EX_TRANSPARENT) != 0;
+            bool hasLayered = (exStyle & Native.WS_EX_LAYERED) != 0;
+            if (_ignoringMouse == ignore && hasTransp == ignore && (!ignore || hasLayered)) return;
+            _ignoringMouse = ignore;
+
+            // WS_EX_TRANSPARENT only enables click-through on top-level windows when WS_EX_LAYERED is also present.
+            // WPF (AllowsTransparency=false) / WebView2 can strip WS_EX_LAYERED during window initialization, so restore it if missing.
+            int nextStyle = exStyle | Native.WS_EX_TOOLWINDOW | Native.WS_EX_LAYERED;
+            if (ignore) nextStyle |= Native.WS_EX_TRANSPARENT;
+            else nextStyle &= ~Native.WS_EX_TRANSPARENT;
+
+            if (nextStyle != exStyle)
+            {
+                Native.SetWindowLong(_hwnd, Native.GWL_EXSTYLE, nextStyle);
+            }
+            if (!hasLayered)
+            {
+                Native.SetLayeredWindowAttributes(_hwnd, 0, 255, Native.LWA_ALPHA);
+                Native.MARGINS margins = new Native.MARGINS { Left = -1, Right = -1, Top = -1, Bottom = -1 };
+                Native.DwmExtendFrameIntoClientArea(_hwnd, ref margins);
+            }
             Native.SetWindowPos(
                 _hwnd,
                 IntPtr.Zero,
