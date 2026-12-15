@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { extractHookEvent } from '../hooks/aidorm-hook.mjs';
+import { extractHookEvent, extractOfficialConversationMeta } from '../hooks/aidorm-hook.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const HOOK_SCRIPT = join(ROOT, 'hooks', 'aidorm-hook.mjs');
@@ -129,5 +129,39 @@ describe('Antigravity hooks.json & aidorm-hook.mjs protocol compliance', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it('detects both direct invoke_subagent and workflow/swarm subagents via parentConversationId or rootConversationId', () => {
+    const mainMeta = extractOfficialConversationMeta(
+      {
+        id: 'main-1',
+        metadata: { rootConversationId: 'main-1' },
+        annotations: { title: 'Main Title' },
+        state: { summary: 'Fallback Summary' },
+      },
+      'main-1'
+    );
+    assert.equal(mainMeta.title, 'Main Title');
+    assert.equal(mainMeta.parentConversationId, '');
+
+    const directSub = extractOfficialConversationMeta(
+      {
+        id: 'sub-direct',
+        metadata: { parentConversationId: 'main-1', rootConversationId: 'main-1' },
+      },
+      'sub-direct'
+    );
+    assert.equal(directSub.parentConversationId, 'main-1');
+
+    // Workflow / swarm workers have NO parentConversationId, only rootConversationId !== id
+    const workflowSub = extractOfficialConversationMeta(
+      {
+        id: 'sub-wf-worker',
+        metadata: { rootConversationId: 'main-1' },
+        state: { summary: 'Worker prompt' },
+      },
+      'sub-wf-worker'
+    );
+    assert.equal(workflowSub.parentConversationId, 'main-1');
   });
 });

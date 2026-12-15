@@ -279,8 +279,9 @@ export class StateStore {
         rec.lastEventAt = Number(item.lastEventAt) || rec.lastUserInputAt;
         rec.isSubagent = Boolean(item.isSubagent);
         rec.parentId = typeof item.parentId === 'string' ? item.parentId : '';
-        if (rec.isSubagent && rec.parentId) {
-          this.knownSubagents.set(rec.id, rec.parentId);
+        if (rec.isSubagent) {
+          this.knownSubagents.set(rec.id, rec.parentId || '__subagent__');
+          continue;
         }
         this.sessions.set(rec.id, rec);
       }
@@ -416,32 +417,51 @@ export class StateStore {
   }
 
   registerSubagents(parentId, childIds = []) {
-    if (!parentId || !Array.isArray(childIds) || childIds.length === 0) return false;
+    if (!Array.isArray(childIds) || childIds.length === 0) return false;
+    const effectiveParent = parentId || '__subagent__';
     let changed = false;
     for (const cid of childIds) {
-      if (!cid || cid === parentId) continue;
+      if (!cid || cid === effectiveParent) continue;
       if (!this.knownSubagents.has(cid)) {
-        this.knownSubagents.set(cid, parentId);
+        this.knownSubagents.set(cid, effectiveParent);
         changed = true;
       }
-      const childRec = this.sessions.get(cid);
-      if (childRec && !childRec.isSubagent) {
-        childRec.isSubagent = true;
-        childRec.parentId = parentId;
+      if (this.sessions.has(cid)) {
+        this.sessions.delete(cid);
         changed = true;
       }
-      if (this.focusedSessionId === cid && this.sessions.has(parentId)) {
-        this.focusedSessionId = parentId;
-        this._syncFocusedView();
+      if (this.focusedSessionId === cid) {
+        if (parentId && this.sessions.has(parentId) && !this.knownSubagents.has(parentId)) {
+          this.focusedSessionId = parentId;
+        } else {
+          const fallback = Array.from(this.sessions.values())
+            .filter((s) => !s.isSubagent && !this.knownSubagents.has(s.id) && s.id !== '__default__')
+            .sort((a, b) => {
+              const aWork = WORKING_PHASES.has(a.phase) ? 1 : 0;
+              const bWork = WORKING_PHASES.has(b.phase) ? 1 : 0;
+              if (aWork !== bWork) return bWork - aWork;
+              return b.lastEventAt - a.lastEventAt;
+            })[0];
+          this.focusedSessionId = fallback ? fallback.id : '';
+        }
+        if (this.focusedSessionId) {
+          this._syncFocusedView();
+        } else {
+          this.phase = 'idle';
+          this.statusLabel = '待机中';
+          this.session.conversationId = '';
+          this.session.transcriptPath = '';
+          this.session.title = '';
+        }
         changed = true;
       }
     }
-    if (changed) this._saveSessions();
+    if (changed) this._saveSessions(true);
     return changed;
   }
 
   syncSessionMeta(sessionId, { title = '', usage = null, childConversationIds = [], transcriptPath = '', modelName = '' } = {}) {
-    if (!sessionId) return false;
+    if (!sessionId || this.knownSubagents.has(sessionId)) return false;
     const rec = this._ensureSession(sessionId);
     let changed = false;
     if (title && title !== rec.title) {
@@ -779,6 +799,7 @@ export class StateStore {
   }
 
   syncTranscriptPrompt(pendingPrompt, sessionId = '') {
+    if (sessionId && this.knownSubagents.has(sessionId)) return false;
     const ts = this.now();
     const rec = this._ensureSession(sessionId, ts);
     if (pendingPrompt && pendingPrompt.stepIndex !== rec.activePromptStep) {
@@ -835,6 +856,7 @@ export class StateStore {
    */
   syncTranscriptActivity(activity, sessionId = '') {
     if (!activity || !activity.fresh) return { changed: false, errorEvent: false };
+    if (sessionId && this.knownSubagents.has(sessionId)) return { changed: false, errorEvent: false };
     const ts = this.now();
     const rec = this._ensureSession(sessionId, ts);
     const key = `${activity.kind}:${activity.stepIndex}:${activity.toolName || ''}`;
@@ -956,17 +978,23 @@ export class StateStore {
   }
 
   ingestHookEvent(event) {
-    if (!event || typeof event !== 'object') return { changed: false, completedTurn: false, hadError: false, turnToolCount: 0 };
+    if (!event || typeof event !== 'object') return { changed: false, completedTurn: false, hadError: false, turnToolCount: 0, ignoredSubagent: false };
+    const cid = typeof event.conversationId === 'string' ? event.conversationId : '';
+    const rawParent = typeof event.parentConversationId === 'string' ? event.parentConversationId : '';
+    const rawRoot = typeof event.rootConversationId === 'string' ? event.rootConversationId : '';
+    const parentId = (rawParent && rawParent !== cid)
+      ? rawParent
+      : (rawRoot && rawRoot !== cid ? rawRoot : '');
+    if (cid && (parentId || this.knownSubagents.has(cid))) {
+      const changed = this.registerSubagents(parentId || this.knownSubagents.get(cid) || '__subagent__', [cid]);
+      return { changed, completedTurn: false, hadError: false, turnToolCount: 0, ignoredSubagent: true };
+    }
+
     const ts = this.now();
     this.lastEventAt = ts;
 
-    const rec = this._ensureSession(event.conversationId || '', ts);
+    const rec = this._ensureSession(cid, ts);
     rec.lastEventAt = ts;
-    if (event.parentConversationId && event.parentConversationId !== rec.id) {
-      rec.isSubagent = true;
-      rec.parentId = event.parentConversationId;
-      this.knownSubagents.set(rec.id, event.parentConversationId);
-    }
     if (event.transcriptPath) rec.transcriptPath = event.transcriptPath;
     if (event.modelName) rec.modelName = event.modelName;
     if (typeof event.conversationTitle === 'string' && event.conversationTitle.trim()) {

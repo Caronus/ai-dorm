@@ -326,4 +326,34 @@ describe('StateStore & tool mapping', () => {
     });
     assert.equal(store.session.title, '自定义会话名');
   });
+
+  it('completely ignores workflow/swarm subagents and purges late-discovered subagents without evicting main sessions', () => {
+    let clock = 500000;
+    const store = new StateStore({ now: () => clock });
+
+    store.ingestHookEvent({ hookEventName: 'SessionStart', conversationId: 'main-1', conversationTitle: 'ai-dorm' });
+    assert.equal(store.focusedSessionId, 'main-1');
+
+    // Workflow worker arrives with rootConversationId !== conversationId (no parentConversationId)
+    const res1 = store.ingestHookEvent({
+      hookEventName: 'SessionStart',
+      conversationId: 'wf-worker-1',
+      rootConversationId: 'main-qortex',
+      conversationTitle: 'Qortex Worker',
+    });
+    assert.equal(res1.ignoredSubagent, true);
+    assert.equal(store.sessions.has('wf-worker-1'), false);
+    assert.equal(store.focusedSessionId, 'main-1');
+
+    // Subsequent transcript meta/activity for known subagent is also ignored
+    assert.equal(store.syncSessionMeta('wf-worker-1', { title: 'Should Ignore' }), false);
+    assert.equal(store.sessions.has('wf-worker-1'), false);
+
+    // Late-discovered subagent (previously added before GetConversation returned) is purged and focus falls back to main-1
+    store.ingestHookEvent({ hookEventName: 'SessionStart', conversationId: 'late-sub' });
+    assert.equal(store.focusedSessionId, 'late-sub');
+    assert.equal(store.registerSubagents('untracked-root', ['late-sub']), true);
+    assert.equal(store.sessions.has('late-sub'), false);
+    assert.equal(store.focusedSessionId, 'main-1');
+  });
 });

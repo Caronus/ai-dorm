@@ -106,9 +106,15 @@ export function extractHookEvent(raw) {
       }
     : null;
 
+  const conversationId = typeof raw.conversationId === 'string' ? raw.conversationId : '';
+  const rawParent = typeof raw.parentConversationId === 'string' ? raw.parentConversationId : '';
+  const rawRoot = typeof raw.rootConversationId === 'string' ? raw.rootConversationId : '';
+  const parentConversationId = rawParent || (rawRoot && rawRoot !== conversationId ? rawRoot : '');
+
   return {
     hookEventName: eventName,
-    conversationId: typeof raw.conversationId === 'string' ? raw.conversationId : '',
+    conversationId,
+    ...(parentConversationId ? { parentConversationId } : {}),
     transcriptPath: typeof raw.transcriptPath === 'string' ? raw.transcriptPath : '',
     cwd: typeof raw.cwd === 'string' ? raw.cwd : '',
     modelName: typeof raw.modelName === 'string' ? raw.modelName : '',
@@ -187,6 +193,22 @@ async function readStdin(maxBytes = 256 * 1024, timeoutMs = 250) {
   });
 }
 
+export function extractOfficialConversationMeta(data, conversationId = '') {
+  if (!data || typeof data !== 'object') return { title: '', parentConversationId: '' };
+  const clean = (v) => String(v || '').replace(/\s+/g, ' ').trim();
+  // Priority 1: user-renamed title; Priority 2: Antigravity auto-generated summary
+  const title = clean(data?.annotations?.title) || clean(data?.state?.summary) || '';
+  const rawParent = typeof data?.metadata?.parentConversationId === 'string'
+    ? data.metadata.parentConversationId
+    : '';
+  const rawRoot = typeof data?.metadata?.rootConversationId === 'string'
+    ? data.metadata.rootConversationId
+    : '';
+  // Direct invoke_subagent sets parentConversationId; run_workflow/swarm workers set rootConversationId !== id.
+  const parentConversationId = rawParent || (rawRoot && rawRoot !== conversationId ? rawRoot : '');
+  return { title, parentConversationId };
+}
+
 async function fetchOfficialConversationMeta(conversationId, { timeoutMs = 240 } = {}) {
   const lsAddr = process.env.ANTIGRAVITY_LS_ADDRESS || '';
   const csrf = process.env.ANTIGRAVITY_CSRF_TOKEN || '';
@@ -207,13 +229,7 @@ async function fetchOfficialConversationMeta(conversationId, { timeoutMs = 240 }
     });
     if (!res.ok) return null;
     const data = await res.json();
-    const clean = (v) => String(v || '').replace(/\s+/g, ' ').trim();
-    // Priority 1: user-renamed title; Priority 2: Antigravity auto-generated summary
-    const title = clean(data?.annotations?.title) || clean(data?.state?.summary) || '';
-    const parentConversationId = typeof data?.metadata?.parentConversationId === 'string'
-      ? data.metadata.parentConversationId
-      : '';
-    return { title, parentConversationId };
+    return extractOfficialConversationMeta(data, conversationId);
   } catch {
     return null;
   } finally {

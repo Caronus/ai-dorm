@@ -157,7 +157,7 @@ async function syncOfficialTitlesFromLs() {
   const lsAddr = process.env.ANTIGRAVITY_LS_ADDRESS || '';
   const csrf = process.env.ANTIGRAVITY_CSRF_TOKEN || '';
   if (!lsAddr || !csrf) return;
-  const tracked = store.getVisibleSessions();
+  const tracked = Array.from(store.sessions.values()).filter((s) => s.id && s.id !== '__default__');
   if (tracked.length === 0) return;
   let anyChanged = false;
   for (const sess of tracked) {
@@ -179,9 +179,12 @@ async function syncOfficialTitlesFromLs() {
       const data = await res.json();
       const clean = (v) => String(v || '').replace(/\s+/g, ' ').trim();
       const title = clean(data?.annotations?.title) || clean(data?.state?.summary) || '';
-      const parentId = typeof data?.metadata?.parentConversationId === 'string' ? data.metadata.parentConversationId : '';
+      const rawParent = typeof data?.metadata?.parentConversationId === 'string' ? data.metadata.parentConversationId : '';
+      const rawRoot = typeof data?.metadata?.rootConversationId === 'string' ? data.metadata.rootConversationId : '';
+      const parentId = rawParent || (rawRoot && rawRoot !== sess.id ? rawRoot : '');
       if (parentId) {
         if (store.registerSubagents(parentId, [sess.id])) anyChanged = true;
+        continue;
       }
       if (title && store.syncSessionMeta(sess.id, { title })) {
         anyChanged = true;
@@ -198,6 +201,10 @@ async function syncOfficialTitlesFromLs() {
 function handleHookPayload(event) {
   if (!event || typeof event !== 'object') return { ok: false, error: 'Invalid hook event' };
   const result = store.ingestHookEvent(event);
+  if (result.ignoredSubagent) {
+    if (result.changed) broadcastState();
+    return { ok: true, ignoredSubagent: true, pose: store.getActivePose(), completedTurn: false };
+  }
   if (event.transcriptPath) {
     const sid = event.conversationId || store.focusedSessionId || '__default__';
     const usageSnap = usageTracker.update(event.transcriptPath, sid);
